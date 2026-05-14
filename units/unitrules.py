@@ -122,8 +122,10 @@ class Unit:
             for i in range(len(ul1)):
                 match = ptn2.match(ul1[i])
                 if match:
-                    if match.group(1) not in si_units:
-                        raise ValueError(f"Invalid SI unit: {match.group(1)} in si_rep: {rep},it might be an internal error, please check if your format is valid,or report the issue.")
+                    if match.group(2).startswith('-'): # deal with the case that power is negative, for example "s^-1", we can convert it to "1/s"
+                        ul2.append(f"{match.group(1)}^{match.group(2)[1:]}")
+                        continue # jump to next 
+
                     # merge the same unit with different power, for example "m^2*m^3" should be merged to "m^5"
                     if match.group(1) not in unitl1:
                         unitl1[match.group(1)] = int(match.group(2))
@@ -134,8 +136,10 @@ class Unit:
             for i in range(len(ul2)):
                 match = ptn2.match(ul2[i])
                 if match:
-                    if match.group(1) not in si_units:
-                        raise ValueError(f"Invalid SI unit: {match.group(1)} in si_rep: {rep},it might be an internal error, please check if your format is valid,or report the issue.")
+                    if match.group(2).startswith('-'): # deal with the case that power is negative, for example "s^-1", we can convert it to "1/s"
+                        ul1.append(f"{match.group(1)}^{match.group(2)[1:]}")
+                        continue # jump to next
+
                     # merge the same unit with different power, for example "m^2*m^3" should be merged to "m^5"
                     if match.group(1) not in unitl2:
                         unitl2[match.group(1)] = int(match.group(2))
@@ -143,6 +147,12 @@ class Unit:
                         unitl2[match.group(1)] += int(match.group(2))
                 else:
                     raise Unit.ParseError(rep)
+            
+            # check if there are non-SI units
+            for k in unitl1:
+                if k not in si_units:
+                    raise ValueError(f"Invalid SI unit: {match.group(1)} in si_rep: {rep},it might be an internal error, please check if your format is valid,or report the issue.")
+
             # merge the same unit in numerator and denominator, for example "m^2/m^3" should be merged to "1/m"
             for k,v in unitl2.items():
                 if k in unitl1:
@@ -205,6 +215,9 @@ class Unit:
             for i in range(len(all_units)):
                 if all_units[i][1] == '':
                     all_units[i] = (all_units[i][0], '1')
+                
+                elif all_units[i][1] == '0':
+                    del all_units[i] # if the power is 0, we can ignore this unit, for example "m^0" is dimensionless and can be ignored.
 
             for unit_name, power in all_units:
                 if unit_name not in si_units:
